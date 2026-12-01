@@ -19,102 +19,8 @@ jobs:
 
       - name: Build release
         run: |
-          SFML_LIB="/opt/homebrew/opt/sfml@2/lib"
-          SFML_INC="/opt/homebrew/opt/sfml@2/include"
-          FREETYPE_LIB="/opt/homebrew/opt/freetype/lib"
-          LIBPNG_LIB="/opt/homebrew/opt/libpng/lib"
-
-          # Compile
-          g++ -std=c++17 -O2 \
-            -I"${SFML_INC}" -L"${SFML_LIB}" \
-            -lsfml-graphics -lsfml-window -lsfml-system \
-            -Wl,-rpath,@executable_path/../Frameworks \
-            -o cellular_automata \
-            Main.cpp Grid.cpp RuleSet.cpp Cell.cpp Menu.cpp Settings.cpp
-
-          # Create .app bundle
-          APP="CellularAutomata.app"
-          mkdir -p "${APP}/Contents/MacOS"
-          mkdir -p "${APP}/Contents/Frameworks"
-          mkdir -p "${APP}/Contents/Resources/resources"
-
-          cp cellular_automata "${APP}/Contents/MacOS/"
-          cp resources/arial.ttf "${APP}/Contents/Resources/resources/"
-
-          # Bundle dylibs
-          for lib in \
-            "${SFML_LIB}/libsfml-graphics.2.6.dylib" \
-            "${SFML_LIB}/libsfml-window.2.6.dylib" \
-            "${SFML_LIB}/libsfml-system.2.6.dylib" \
-            "${FREETYPE_LIB}/libfreetype.6.dylib" \
-            "${LIBPNG_LIB}/libpng16.16.dylib"; do
-            cp "$lib" "${APP}/Contents/Frameworks/"
-          done
-
-          FW="${APP}/Contents/Frameworks"
-
-          # Fix dylib ids
-          for lib in "${FW}"/*.dylib; do
-            install_name_tool -id "@rpath/$(basename "$lib")" "$lib" 2>/dev/null || true
-          done
-
-          # Fix binary references
-          install_name_tool -change "${SFML_LIB}/libsfml-graphics.2.6.dylib" "@rpath/libsfml-graphics.2.6.dylib" "${APP}/Contents/MacOS/cellular_automata"
-          install_name_tool -change "${SFML_LIB}/libsfml-window.2.6.dylib"   "@rpath/libsfml-window.2.6.dylib"   "${APP}/Contents/MacOS/cellular_automata"
-          install_name_tool -change "${SFML_LIB}/libsfml-system.2.6.dylib"   "@rpath/libsfml-system.2.6.dylib"   "${APP}/Contents/MacOS/cellular_automata"
-
-          # Fix transitive deps
-          install_name_tool -change "${FREETYPE_LIB}/libfreetype.6.dylib" "@rpath/libfreetype.6.dylib" "${FW}/libsfml-graphics.2.6.dylib"
-          install_name_tool -change "${LIBPNG_LIB}/libpng16.16.dylib"     "@rpath/libpng16.16.dylib"   "${FW}/libfreetype.6.dylib"
-
-          # Add rpath so dylibs find each other
-          for lib in "${FW}"/*.dylib; do
-            install_name_tool -add_rpath "@loader_path" "$lib" 2>/dev/null || true
-          done
-
-          # Launcher script
-          cat > "${APP}/Contents/MacOS/launch.sh" << 'LAUNCHER'
-          #!/bin/bash
-          SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-          cd "${SCRIPT_DIR}/../Resources"
-          exec "${SCRIPT_DIR}/cellular_automata"
-          LAUNCHER
-          chmod +x "${APP}/Contents/MacOS/launch.sh"
-
-          # Info.plist
-          cat > "${APP}/Contents/Info.plist" << 'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-            "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-              <key>CFBundleName</key>
-              <string>CellularAutomata</string>
-              <key>CFBundleDisplayName</key>
-              <string>Cellular Automata</string>
-              <key>CFBundleIdentifier</key>
-              <string>com.alexhugli.cellular-automata</string>
-              <key>CFBundleVersion</key>
-              <string>1.0.0</string>
-              <key>CFBundleShortVersionString</key>
-              <string>1.0.0</string>
-              <key>CFBundleExecutable</key>
-              <string>launch.sh</string>
-              <key>CFBundlePackageType</key>
-              <string>APPL</string>
-              <key>NSHighResolutionCapable</key>
-              <true/>
-          </dict>
-          </plist>
-          PLIST
-
-          # Strip leading whitespace from heredoc files
-          sed -i '' 's/^          //' "${APP}/Contents/MacOS/launch.sh"
-          sed -i '' 's/^          //' "${APP}/Contents/Info.plist"
-
-          # Sign and package
-          codesign --force --deep --sign - "${APP}"
-          hdiutil create -volname "CellularAutomata" -srcfolder "${APP}" -ov -format UDZO CellularAutomata-macOS.dmg
+          ./build_release.sh
+          mv CellularAutomata.dmg CellularAutomata-macOS.dmg
 
       - uses: actions/upload-artifact@v4
         with:
@@ -151,8 +57,8 @@ jobs:
           g++ -std=c++17 -O2 -o cellular_automata.exe \
             -I"${SFML_DIR}/include" \
             -L"${SFML_DIR}/lib" \
-            Main.cpp Grid.cpp RuleSet.cpp Cell.cpp Menu.cpp Settings.cpp \
-            -lsfml-graphics -lsfml-window -lsfml-system
+            src/*.cpp \
+            -lsfml-graphics -lsfml-window -lsfml-system -lgdi32
 
           # Create release folder
           mkdir -p release/resources

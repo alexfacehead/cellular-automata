@@ -1,5 +1,6 @@
 # Compiled binary
 cellular_automata
+cellular_automata_dev
 cellular_automata.exe
 
 # Build artifacts
@@ -9,7 +10,7 @@ cellular_automata.exe
 # macOS
 .DS_Store
 
-# User data
+# User data (now kept in the per-user settings folder; these are from version 1)
 saved_configs.txt
 settings.txt
 

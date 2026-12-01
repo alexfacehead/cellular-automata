@@ -1,95 +1,66 @@
 #!/bin/bash
+# Builds CellularAutomata.app (double-clickable, with SFML bundled inside) and
+# CellularAutomata.dmg for sharing. macOS only; needs `brew install sfml@2`.
 set -euo pipefail
+cd "$(dirname "$0")"
 
-# ── Configuration ──────────────────────────────────────────────────
 APP_NAME="CellularAutomata"
 BUNDLE="${APP_NAME}.app"
 BINARY="cellular_automata"
-SFML_LIB="/opt/homebrew/opt/sfml@2/lib"
-SFML_INC="/opt/homebrew/opt/sfml@2/include"
-FREETYPE_LIB="/opt/homebrew/opt/freetype/lib"
-LIBPNG_LIB="/opt/homebrew/opt/libpng/lib"
-SRC_FILES="Main.cpp Grid.cpp RuleSet.cpp Cell.cpp Menu.cpp Settings.cpp"
+VERSION="2.0.0"
+SFML="$(brew --prefix sfml@2)"
+FREETYPE_LIB="$(brew --prefix freetype)/lib"
+LIBPNG_LIB="$(brew --prefix libpng)/lib"
+BUILD_DIR="$(mktemp -d)"
+trap 'rm -rf "${BUILD_DIR}"' EXIT
 
-echo "==> Building release for ${APP_NAME}..."
+echo "==> Building ${BUNDLE}..."
 
-# ── 1. Compile with @rpath ─────────────────────────────────────────
-echo "  Compiling..."
-g++ -std=c++17 -O2 \
-    -I"${SFML_INC}" \
-    -L"${SFML_LIB}" \
-    -lsfml-graphics -lsfml-window -lsfml-system \
+# ── 1. Compile, looking for libraries inside the bundle ────────────
+g++ -std=c++17 -O2 src/*.cpp \
+    -I"${SFML}/include" -L"${SFML}/lib" \
+    -lsfml-graphics -lsfml-window -lsfml-system -lobjc \
     -Wl,-rpath,@executable_path/../Frameworks \
-    -o "${BINARY}" ${SRC_FILES}
+    -o "${BUILD_DIR}/${BINARY}"
 
-# ── 2. Create .app bundle structure ────────────────────────────────
-echo "  Creating ${BUNDLE}..."
+# ── 2. Bundle layout ───────────────────────────────────────────────
 rm -rf "${BUNDLE}"
-mkdir -p "${BUNDLE}/Contents/MacOS"
-mkdir -p "${BUNDLE}/Contents/Frameworks"
-mkdir -p "${BUNDLE}/Contents/Resources/resources"
-
-# ── 3. Copy binary ────────────────────────────────────────────────
-cp "${BINARY}" "${BUNDLE}/Contents/MacOS/"
-
-# ── 4. Copy resources ─────────────────────────────────────────────
+mkdir -p "${BUNDLE}/Contents/MacOS" "${BUNDLE}/Contents/Frameworks" "${BUNDLE}/Contents/Resources/resources"
+cp "${BUILD_DIR}/${BINARY}" "${BUNDLE}/Contents/MacOS/"
 cp resources/arial.ttf "${BUNDLE}/Contents/Resources/resources/"
-# Include default settings if present
-[ -f settings.txt ] && cp settings.txt "${BUNDLE}/Contents/Resources/"
 
-# ── 5. Copy dylibs (SFML + transitive deps) ───────────────────────
-DYLIBS=(
-    "${SFML_LIB}/libsfml-graphics.2.6.dylib"
-    "${SFML_LIB}/libsfml-window.2.6.dylib"
-    "${SFML_LIB}/libsfml-system.2.6.dylib"
-    "${FREETYPE_LIB}/libfreetype.6.dylib"
-    "${LIBPNG_LIB}/libpng16.16.dylib"
-)
-
-for lib in "${DYLIBS[@]}"; do
-    cp "$lib" "${BUNDLE}/Contents/Frameworks/"
+# ── 3. Icon ────────────────────────────────────────────────────────
+ICONSET="${BUILD_DIR}/AppIcon.iconset"
+mkdir -p "${ICONSET}"
+for size in 16 32 128 256 512; do
+    sips -z ${size} ${size} resources/icon.png --out "${ICONSET}/icon_${size}x${size}.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) resources/icon.png --out "${ICONSET}/icon_${size}x${size}@2x.png" >/dev/null
 done
+iconutil -c icns "${ICONSET}" -o "${BUNDLE}/Contents/Resources/AppIcon.icns"
 
-# ── 6. Fix dylib install names (set id to @rpath) ─────────────────
+# ── 4. Copy SFML and what it depends on, and point everything at @rpath ──
 FW="${BUNDLE}/Contents/Frameworks"
+cp "${SFML}/lib/libsfml-graphics.2.6.dylib" "${SFML}/lib/libsfml-window.2.6.dylib" \
+   "${SFML}/lib/libsfml-system.2.6.dylib" "${FREETYPE_LIB}/libfreetype.6.dylib" \
+   "${LIBPNG_LIB}/libpng16.16.dylib" "${FW}/"
+chmod u+w "${FW}"/*.dylib
 
 for lib in "${FW}"/*.dylib; do
-    base=$(basename "$lib")
-    # Set the library's own id
-    install_name_tool -id "@rpath/${base}" "$lib" 2>/dev/null || true
-done
-
-# Fix the main binary: repoint SFML libs from homebrew paths to @rpath
-install_name_tool -change "${SFML_LIB}/libsfml-graphics.2.6.dylib" "@rpath/libsfml-graphics.2.6.dylib" "${BUNDLE}/Contents/MacOS/${BINARY}"
-install_name_tool -change "${SFML_LIB}/libsfml-window.2.6.dylib"   "@rpath/libsfml-window.2.6.dylib"   "${BUNDLE}/Contents/MacOS/${BINARY}"
-install_name_tool -change "${SFML_LIB}/libsfml-system.2.6.dylib"   "@rpath/libsfml-system.2.6.dylib"   "${BUNDLE}/Contents/MacOS/${BINARY}"
-
-# Fix SFML graphics → freetype, sfml-window, sfml-system
-install_name_tool -change "${FREETYPE_LIB}/libfreetype.6.dylib"    "@rpath/libfreetype.6.dylib"    "${FW}/libsfml-graphics.2.6.dylib"
-install_name_tool -change "@rpath/libsfml-window.2.6.dylib"        "@rpath/libsfml-window.2.6.dylib" "${FW}/libsfml-graphics.2.6.dylib" 2>/dev/null || true
-install_name_tool -change "@rpath/libsfml-system.2.6.dylib"        "@rpath/libsfml-system.2.6.dylib" "${FW}/libsfml-graphics.2.6.dylib" 2>/dev/null || true
-
-# Fix SFML window → sfml-system
-install_name_tool -change "@rpath/libsfml-system.2.6.dylib"        "@rpath/libsfml-system.2.6.dylib" "${FW}/libsfml-window.2.6.dylib" 2>/dev/null || true
-
-# Fix freetype → libpng
-install_name_tool -change "${LIBPNG_LIB}/libpng16.16.dylib"        "@rpath/libpng16.16.dylib"      "${FW}/libfreetype.6.dylib"
-
-# Add rpath to each bundled dylib so they can find each other
-for lib in "${FW}"/*.dylib; do
+    install_name_tool -id "@rpath/$(basename "$lib")" "$lib" 2>/dev/null
     install_name_tool -add_rpath "@loader_path" "$lib" 2>/dev/null || true
 done
 
-# ── 7. Create launcher script (sets cwd to Resources) ─────────────
-cat > "${BUNDLE}/Contents/MacOS/launch.sh" << 'LAUNCHER'
-#!/bin/bash
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "${SCRIPT_DIR}/../Resources"
-exec "${SCRIPT_DIR}/cellular_automata"
-LAUNCHER
-chmod +x "${BUNDLE}/Contents/MacOS/launch.sh"
+# Rewrite every reference to a Homebrew path, in the binary and in each library.
+for target in "${BUNDLE}/Contents/MacOS/${BINARY}" "${FW}"/*.dylib; do
+    otool -L "$target" | awk 'NR > 1 { print $1 }' | while read -r dep; do
+        name="$(basename "$dep")"
+        if [ -f "${FW}/${name}" ] && [ "$dep" != "@rpath/${name}" ]; then
+            install_name_tool -change "$dep" "@rpath/${name}" "$target" 2>/dev/null
+        fi
+    done
+done
 
-# ── 8. Create Info.plist ──────────────────────────────────────────
+# ── 5. Info.plist ──────────────────────────────────────────────────
 cat > "${BUNDLE}/Contents/Info.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
@@ -97,40 +68,41 @@ cat > "${BUNDLE}/Contents/Info.plist" << PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>${APP_NAME}</string>
+    <string>Cellular Automata</string>
     <key>CFBundleDisplayName</key>
     <string>Cellular Automata</string>
     <key>CFBundleIdentifier</key>
     <string>com.alexhugli.cellular-automata</string>
     <key>CFBundleVersion</key>
-    <string>1.0.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleExecutable</key>
-    <string>launch.sh</string>
+    <string>${BINARY}</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.education</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
 </plist>
 PLIST
 
-# ── 9. Create DMG for distribution ────────────────────────────────
-DMG_NAME="${APP_NAME}.dmg"
-echo "  Creating ${DMG_NAME}..."
-rm -f "${DMG_NAME}"
-hdiutil create -volname "${APP_NAME}" -srcfolder "${BUNDLE}" -ov -format UDZO "${DMG_NAME}" -quiet
+# ── 6. Sign (ad hoc) so macOS will run the modified libraries ──────
+codesign --force --deep --sign - "${BUNDLE}" 2>/dev/null
 
-# ── Done ──────────────────────────────────────────────────────────
-echo ""
-echo "==> Release build complete!"
-echo "    App bundle: ${BUNDLE}/"
-echo "    Disk image: ${DMG_NAME}"
-echo ""
-echo "    To run directly: open ${BUNDLE}"
-echo "    To distribute:   send ${DMG_NAME}"
+# ── 7. Disk image ──────────────────────────────────────────────────
+DMG="${APP_NAME}.dmg"
+rm -f "${DMG}"
+hdiutil create -volname "${APP_NAME}" -srcfolder "${BUNDLE}" -ov -format UDZO "${DMG}" -quiet
+
+echo "==> Done."
+echo "    Open it:   open ${BUNDLE}"
+echo "    Share it:  ${DMG}"

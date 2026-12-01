@@ -1,18 +1,94 @@
 # Cellular Automata Playground
 
-A 2D cellular automata simulator built in C++ with SFML. Explore 32 preset rulesets — from Conway's Game of Life to fractal replicators - or define your own using Birth/Survival notation. Features age-based color rendering, adjustable grid resolution down to 1px per cell (480,000 cells), and real-time speed control.
+A 2D cellular automata simulator built in C++ with SFML. Explore 32 preset rules — from Conway's Game of Life to fractal replicators — or invent your own by switching birth and survival numbers on and off while the world is running. Cells are coloured by age, the world can be as fine as one point per cell, and you can draw straight onto it.
+
+<p align="center">
+  <img src="assets/screenshot.png" alt="The app: rule list and settings on the left, the Day & Night rule running on the right" width="880">
+</p>
 
 <p align="center">
   <img src="assets/demo-maze.gif" alt="Mazectric rule — labyrinthine corridors filling the screen" width="640">
 </p>
 
 <p align="center">
-  <img src="assets/demo-replicator.gif" alt="Replicator rule — fractal growing from a single seed" width="480">
+  <img src="assets/demo-replicator.gif" alt="Replicator rule — fractal growing from a single seed" width="420">
   &nbsp;&nbsp;
-  <img src="assets/demo-organic.gif" alt="Day & Night rule — organic structures with age coloring" width="480">
+  <img src="assets/demo-organic.gif" alt="Day & Night rule — organic structures with age coloring" width="420">
 </p>
 
 Inspired by Stephen Wolfram's *A New Kind of Science* and the idea that extraordinarily complex behavior can emerge from extremely simple rules.
+
+## Run it
+
+**macOS / Linux** — one command builds it (the first time) and starts it:
+
+```bash
+./run.sh
+```
+
+On first run this installs [SFML 2](https://www.sfml-dev.org/) if it is missing (through Homebrew on macOS; apt, dnf or pacman on Linux). After that it only recompiles when the source changes.
+
+**Windows** — with MinGW-w64 `g++` and SFML 2.6 installed:
+
+```bat
+run.bat
+```
+
+**No compiler?** Prebuilt downloads for macOS (`.dmg`) and Windows (`.zip`) are on the [Releases page](https://github.com/alexfacehead/cellular-automata/releases). The macOS app is not notarized, so the first time you open it, right-click it and choose **Open**.
+
+### Other ways to build
+
+| Command | What it does |
+|---------|--------------|
+| `make` | Build `./cellular_automata` |
+| `make run` | Build, then run |
+| `make app` | macOS: build a double-clickable `CellularAutomata.app` and a `.dmg` |
+| `make clean` | Remove the built program |
+
+Or by hand — any C++17 compiler and SFML 2.5 or newer (2.x, not 3):
+
+```bash
+# macOS (Homebrew)
+c++ -std=c++17 -O2 src/*.cpp -o cellular_automata \
+    -I"$(brew --prefix sfml@2)/include" -L"$(brew --prefix sfml@2)/lib" \
+    -lsfml-graphics -lsfml-window -lsfml-system -lobjc
+
+# Linux
+g++ -std=c++17 -O2 src/*.cpp -o cellular_automata \
+    -lsfml-graphics -lsfml-window -lsfml-system
+```
+
+The program finds its `resources` folder next to itself, so it can be started from any directory.
+
+## Using it
+
+Everything is in one window:
+
+- **Rule list** (left) — click a rule, or press ↑ / ↓ to walk through them. Each one starts with a pattern that suits it.
+- **Born / Survives** — the current rule, as switches. Flip any number and the running world follows the new rule immediately. Press **+** next to the rule's name to keep it under *My Rules*.
+- **World settings** — the starting pattern, how dense it is, the cell size, whether the edges wrap around, and the colours.
+- **The world** (right) — drag to draw cells; drag starting on a live cell, or right-drag, to erase.
+- **Playback bar** — play/pause, single step, restart, clear, speed, and counters for the generation and population.
+
+Hover over any control for a hint, and press **?** for the list of shortcuts.
+
+### Shortcuts
+
+| Key | Action |
+|-----|--------|
+| Space | Play or pause |
+| → | Step one generation |
+| R | Restart with a fresh starting pattern |
+| C | Clear the world |
+| ↑ / ↓ | Previous / next rule |
+| + / − | Faster / slower |
+| [ / ] | Smaller / larger cells |
+| S | Save the current rule and settings to *My Rules* |
+| Tab | Hide or show the controls |
+| F | Full screen |
+| ? | Show the shortcuts |
+
+Your saved rules, your settings and the window size are remembered between runs.
 
 ## What Are Cellular Automata?
 
@@ -24,98 +100,9 @@ This project uses **outer totalistic** rules in **B/S notation**:
 
 For example, Conway's Game of Life is **B3/S23** — a dead cell is born with exactly 3 neighbors, and a living cell survives with 2 or 3.
 
-## Getting Started
-
-### Quick Setup (Recommended)
-
-Setup scripts that install dependencies and compile automatically:
-
-**macOS / Linux:**
-
-```bash
-./setup.sh
-```
-
-**Windows:**
-
-```bat
-setup.bat
-```
-
-### Manual Setup
-
-#### Prerequisites
-
-- A C++ compiler with C++17 support (GCC, Clang, or MSVC)
-- [SFML 2.x](https://www.sfml-dev.org/)
-
-#### macOS (Homebrew)
-
-```bash
-brew install sfml@2
-```
-
-#### Ubuntu/Debian
-
-```bash
-sudo apt install libsfml-dev
-```
-
-#### Build
-
-**macOS (Homebrew):**
-
-```bash
-g++ -std=c++17 -o cellular_automata \
-    Main.cpp Grid.cpp RuleSet.cpp Cell.cpp Menu.cpp Settings.cpp \
-    -I/opt/homebrew/opt/sfml@2/include \
-    -L/opt/homebrew/opt/sfml@2/lib \
-    -lsfml-graphics -lsfml-window -lsfml-system
-```
-
-**Linux:**
-
-```bash
-g++ -std=c++17 -o cellular_automata \
-    Main.cpp Grid.cpp RuleSet.cpp Cell.cpp Menu.cpp Settings.cpp \
-    -lsfml-graphics -lsfml-window -lsfml-system
-```
-
-### Run
-
-```bash
-./cellular_automata
-```
-
-The application opens to a rule selection menu. Pick a preset (or define custom rules), then the simulation begins.
-
-## Controls
-
-### Menu
-
-| Action | Control |
-|--------|---------|
-| Navigate rules | Up/Down arrows or mouse wheel |
-| Select a rule | Enter or click |
-| Open custom rules editor | Click "Custom Rules..." at the bottom of the list |
-| Adjust density / cell size / speed | Click the button rows at the top |
-| Quit | Esc |
-
-### Simulation
-
-| Action | Control |
-|--------|---------|
-| Pause / resume | P |
-| Randomize grid | R |
-| Toggle a cell | Left click |
-| Speed up | + (equals key) |
-| Slow down | - (hyphen key) |
-| Return to menu | Click "End" button (top-right) or press M |
-| Quit | Esc |
-
 ## Features
 
-### 32 Preset Rulesets (7 Categories)
+### 32 Preset Rules (7 Categories)
 
 | Category | Rules |
 |----------|-------|
@@ -129,64 +116,63 @@ The application opens to a rule selection menu. Pick a preset (or define custom 
 
 ### Custom Rules
 
-The custom rules editor lets you toggle birth and survival conditions (0-8 neighbors) to create any outer totalistic 2D rule. There are 2^18 = 262,144 possible rules.
+Eighteen switches — nine birth conditions and nine survival conditions — cover every outer totalistic 2D rule: 2^18 = 262,144 of them. If your combination happens to be a known rule, its name appears.
 
-### Grid Configuration
+### Starting Patterns
 
-| Cell Size | Grid Dimensions | Total Cells |
-|-----------|----------------|-------------|
-| 1px | 800 x 600 | 480,000 |
-| 2px | 400 x 300 | 120,000 |
-| 3px | 266 x 200 | 53,200 |
-| 5px | 160 x 120 | 19,200 |
-| 10px (default) | 80 x 60 | 4,800 |
-| 15px | 53 x 40 | 2,120 |
-| 20px | 40 x 30 | 1,200 |
+- **Auto** (default) — whatever shows the selected rule at its best: a single cell for Replicator, a sparse scattering for Maze, a dense soup for Day & Night, and so on
+- **Random** — a random soup at the density you choose, from 1% to 100%
+- **Seed** — one cell in the centre (best for symmetric rules like Replicator and Fredkin)
+- **Cluster** — a small random 7×7 clump in the centre
 
-Smaller cell sizes reveal large-scale emergent structures — this is how Wolfram's visualizations in *A New Kind of Science* are presented.
+### World Size
 
-### Initialization Modes
+The world always fills the window. Cell size sets how fine it is: at the default window size, 5-point cells give roughly 190 × 160 cells and 1-point cells about 970 × 800 (over 750,000 cells). Make the window bigger, or go full screen, and the world grows with it. Smaller cells reveal large-scale emergent structures — this is how Wolfram's visualizations in *A New Kind of Science* are presented.
 
-- **Random 50%** (default) — half the cells start alive
-- **Random 25% / 10% / 5%** — sparser starting conditions
-- **Single Seed** — one cell in the center (best for symmetric rules like Replicator and Fredkin)
-- **Cluster** — small randomized 7x7 group in the center
+**Edges** can be *Solid* (the world ends at its border) or *Wrap* (what leaves one side comes back on the other).
 
 ### Age-Based Coloring
 
-Cells change color the longer they stay alive:
+Cells change color the longer they stay alive. In the default *Aurora* palette:
 
 - **White** — just born
 - **Cyan** — young
 - **Blue** — established
-- **Purple** — old
-- **Deep magenta** — ancient
+- **Violet** — old, fading to a deep purple
 
-Active frontiers glow white while stable structures deepen into blue and purple.
+Active frontiers glow white while stable structures settle into blue and purple. Four other palettes (Ember, Moss, Candy, Mono) are one click away.
 
 ## Things to Try
 
-- **Replicator** + Single Seed + 1px — watch a fractal grow from a single cell, hit the edges, dissolve into apparent chaos, then re-stabilize into new structures
-- **Vote** + Random 50% + 2px — majority-rules smoothing creates organic blobs with purple interiors and bright cyan borders
-- **Day & Night** + Random 50% + 1px — symmetric rule where alive and dead states are interchangeable, producing massive shifting structures
-- **Fredkin** + Single Seed + 1px — every pattern replicates itself (complement of Replicator)
-- **Maze** + Random 10% + 2px — grows labyrinthine corridors from sparse seeds
+- **Replicator** at cell size 1 — watch a fractal grow from a single cell, hit the edges, dissolve into apparent chaos, then re-stabilize into new structures
+- **Vote** at cell size 2 — majority-rules smoothing creates organic blobs with deep interiors and bright borders
+- **Day & Night** at cell size 1 — a symmetric rule where alive and dead are interchangeable, producing massive shifting structures
+- **Mazectric** at cell size 2 — labyrinthine corridors grow from a sparse scattering
+- Start **Conway's Game of Life**, then switch on **Born 6** while it runs: you are now in HighLife
+- Press **C**, draw something, and step through it one generation at a time with **→**
 
 ## Project Structure
 
 ```
 cellular-automata/
-    Main.cpp                  Entry point, render loop, input handling, HUD
-    Grid.h / Grid.cpp         Cell grid with initialization modes
-    Cell.h / Cell.cpp         Cell state and age tracking
-    RuleSet.h / RuleSet.cpp   B/S rule engine and 32 presets
-    Menu.h / Menu.cpp         Rule selection UI, custom rules editor
-    Settings.h / Settings.cpp Settings persistence (pattern file I/O)
-    setup.sh                  Auto-setup script (macOS / Linux)
-    setup.bat                 Auto-setup script (Windows)
+    run.sh / run.bat          Build if needed, then run
+    Makefile                  make, make run, make app
+    build_release.sh          Builds the macOS .app bundle and .dmg
+    src/
+        main.cpp              Entry point
+        App.h / App.cpp       The window: layout, input, drawing
+        Ui.h / Ui.cpp         Small toolkit for buttons, sliders, text
+        Grid.h / Grid.cpp     The world and the simulation step
+        Rules.h / Rules.cpp   B/S rules and the 32 presets
+        Palette.h / .cpp      Age-to-color palettes
+        Storage.h / .cpp      Saved rules and remembered settings
+        Platform.h / .cpp     File locations and high-resolution displays
     resources/
-        arial.ttf             Font used for UI rendering
+        arial.ttf             Font used for the interface
+        icon.png              App icon
 ```
+
+Saved rules and settings are stored per user: `~/Library/Application Support/Cellular Automata` on macOS, `%APPDATA%\Cellular Automata` on Windows and `~/.config/cellular-automata` on Linux.
 
 ## Acknowledgments
 
